@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.triplet }})
+    runs-on: ${{ matrix.runs_on }}
+    continue-on-error: ${{ matrix.allow_fail }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Platform-restriction carve-out: Windows Theme Autochanger is Windows-only (x64 & arm64).
+        include:
+          - triplet: windows-x64
+            goarch: amd64
+            runs_on: windows-latest
+            allow_fail: false
+          - triplet: windows-arm64
+            goarch: arm64
+            runs_on: windows-11-arm
+            allow_fail: true
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.23"
+
+      - name: Build binaries and package archive
+        shell: pwsh
+        working-directory: src
+        env:
+          GOOS: windows
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          $tag = if ("${{ inputs.tag }}" -ne "") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $ver = $tag.TrimStart('v')
+          go test ./...
+          New-Item -ItemType Directory -Force ../release-assets | Out-Null
+          go build -ldflags "-H windowsgui" -o ../release-assets/windows-theme-autochanger.exe .
+          go build -o ../release-assets/windows-theme-autochanger-service.exe ./cmd/service
+          Compress-Archive -Path ../release-assets/windows-theme-autochanger.exe, ../release-assets/windows-theme-autochanger-service.exe, ../README.md -DestinationPath "../release-assets/Windows-Theme-Autochanger-$ver-${{ matrix.triplet }}.zip" -Force
+          Remove-Item ../release-assets/*.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.triplet }}
+          path: release-assets/*
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: always() && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: dev-centr/app-essentials
+          ref: v0.1.0
+          path: .tools/app-essentials
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist-assets
+          merge-multiple: true
+      - name: Emit latest.json and SHA256SUMS.txt
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VER="${TAG#v}"
+          node .tools/app-essentials/scripts/emit-update-feed.mjs \
+            --app windows-theme-autochanger \
+            --version "$VER" \
+            --repo Desktop-Tooling/Windows-Theme-Autochanger \
+            --tag "$TAG" \
+            --dir dist-assets \
+            --out dist-assets
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: dist-assets/*

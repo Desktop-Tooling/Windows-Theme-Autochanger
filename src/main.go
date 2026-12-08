@@ -160,6 +160,12 @@ func showSettingsWindow() {
 				AssignTo: &nextChangeLabel,
 				Text:     "Next theme change: Calculating...",
 			},
+			declarative.PushButton{
+				Text: "Settings — Updates & Diagnostics...",
+				OnClicked: func() {
+					openUpdatesDiagnosticsWindow()
+				},
+			},
 		},
 	}.Create()); err != nil {
 		log.Printf("Error creating settings window: %v", err)

@@ -2,6 +2,10 @@
 
 Notable functional changes to Windows Theme Autochanger are listed here.
 
+## 2026-12-07 — Standardized Updates & Diagnostics settings
+
+- Integrated `github.com/dev-centr/app-essentials/packages/go/appessentials` into a dedicated `Updates & Diagnostics` native `walk` window with service status probing, pre-apply service stop hook, verified updates, rotating logs, redacted debug info copy/export, and GitHub CI/Release workflows emitting `latest.json`.
+
 ## 2026-09-07 — Antora product documentation
 
 - Added a continuously published Antora component for the Desktop Tooling docs hub.
