@@ -1,0 +1,3 @@
+= Changelog
+
+Functional history lives in link:docs/modules/ROOT/pages/changelog.adoc[docs/modules/ROOT/pages/changelog.adoc] and is published at https://desktop-tooling.github.io/docs/windows-theme-autochanger/changelog/[desktop-tooling.github.io/docs/windows-theme-autochanger/changelog/^].
